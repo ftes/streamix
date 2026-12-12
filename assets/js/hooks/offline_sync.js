@@ -13,6 +13,7 @@ const log = createLogger("offline_sync");
  *   - data-sync-data: JSON encoded data to sync
  */
 
+import { offlineAccountSession } from "../pwa/offline_account_session.js";
 import {
   addFavorite,
   removeFavorite,
@@ -26,6 +27,37 @@ const OfflineSync = {
   mounted() {
     this.syncType = this.el.dataset.syncType;
     this.lastSyncedData = null;
+    this.optIn = this.el.querySelector?.("[data-offline-opt-in]");
+    try {
+      this.account = offlineAccountSession();
+    } catch {
+      this.account = null;
+    }
+    this.expiredNotice = this.el.querySelector?.("[data-offline-expired]");
+    this.reloadButton = this.el.querySelector?.("[data-offline-reload]");
+    this.onReload = () => window.location.reload();
+    this.reloadButton?.addEventListener("click", this.onReload);
+    const renderChoice = () => {
+      const current = this.account?.current() || false;
+      if (this.optIn) {
+        this.optIn.checked = this.account?.enabled() || false;
+        this.optIn.disabled = !current;
+      }
+      if (this.expiredNotice) this.expiredNotice.hidden = current;
+    };
+    this.renderOfflineChoice = renderChoice;
+    renderChoice();
+    this.unsubscribeAccount = this.account?.subscribe(renderChoice);
+    this.onOptIn = () => {
+      try {
+        this.account?.setEnabled(this.optIn.checked);
+        this.lastSyncedData = null;
+        this.syncFromServer();
+      } catch {
+        renderChoice();
+      }
+    };
+    this.optIn?.addEventListener("change", this.onOptIn);
 
     // Initial sync from server data
     this.syncFromServer();
@@ -48,17 +80,22 @@ const OfflineSync = {
   },
 
   updated() {
+    this.renderOfflineChoice?.();
     // Re-sync when data attribute changes
     this.syncFromServer();
   },
 
   destroyed() {
+    this.optIn?.removeEventListener("change", this.onOptIn);
+    this.reloadButton?.removeEventListener("click", this.onReload);
+    this.unsubscribeAccount?.();
     window.removeEventListener("online", this.handleOnline);
     window.removeEventListener("offline", this.handleOffline);
     window.removeEventListener(OFFLINE_SYNC_RETRY_EVENT, this.handleRetry);
   },
 
   async syncFromServer() {
+    if (!this.account?.enabled()) return;
     const dataAttr = this.el.dataset.syncData;
     if (!dataAttr || dataAttr === this.lastSyncedData) return;
     this.lastSyncedData = dataAttr;
@@ -91,6 +128,7 @@ const OfflineSync = {
   },
 
   async onFavoriteAdd(data) {
+    if (!this.account?.enabled()) return;
     try {
       await addFavorite(data);
       // stored
@@ -100,6 +138,7 @@ const OfflineSync = {
   },
 
   async onFavoriteRemove({ content_type, content_id }) {
+    if (!this.account?.enabled()) return;
     try {
       await removeFavorite(content_type, content_id);
       // removed
@@ -109,6 +148,7 @@ const OfflineSync = {
   },
 
   async onHistoryUpdate(data) {
+    if (!this.account?.enabled()) return;
     try {
       await upsertHistory(data);
       // updated

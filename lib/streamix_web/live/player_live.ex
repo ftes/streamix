@@ -367,6 +367,16 @@ defmodule StreamixWeb.PlayerLive do
         if state == :slow do
           # Nothing to fall back on: this provider is the only way to play
           # the title, so wait for its probe after all.
+          :telemetry.execute(
+            [:streamix, :player, :source_failover],
+            %{count: 1},
+            %{
+              status: :unavailable,
+              from_content_id: socket.assigns.content.id,
+              reason: :probe_slow
+            }
+          )
+
           {:noreply,
            resolve_source_async(
              socket,
@@ -479,6 +489,7 @@ defmodule StreamixWeb.PlayerLive do
       />
       <.video_player
         :if={@player_state not in [:torrent_buffering, :resolving_source]}
+        current_scope={@current_scope}
         content={@content}
         content_type={@content_type}
         stream_url={@stream_url}
@@ -549,11 +560,12 @@ defmodule StreamixWeb.PlayerLive do
         )
 
       {:error, _reason} ->
-        assign(socket, start_at: 0, station: nil)
+        assign(socket, start_at: nil, station: nil)
     end
   end
 
-  defp assign_station_mode(socket, _type, _params), do: assign(socket, start_at: 0, station: nil)
+  defp assign_station_mode(socket, _type, _params),
+    do: assign(socket, start_at: nil, station: nil)
 
   # The link carried the offset when it was made; recompute it if the film in
   # the link is still the one on air, so a slow load does not start behind.

@@ -5,6 +5,39 @@ defmodule StreamixWeb.PlayerComponentsTest do
 
   alias StreamixWeb.PlayerComponents
 
+  test "storage datasets include the entity type and an opaque account scope" do
+    render = fn user_id, type ->
+      render_component(&PlayerComponents.video_player/1,
+        content: %{id: 42, name: "Test"},
+        content_type: type,
+        stream_url: "/stream/test",
+        current_scope: %{user: %{id: user_id}}
+      )
+      |> Floki.parse_fragment!()
+    end
+
+    alice = render.(1, :movie)
+    bob = render.(2, :movie)
+    episode = render.(1, :episode)
+    [scope] = Floki.attribute(alice, "#video-player-container", "data-storage-scope")
+    assert Regex.match?(~r/^[A-Za-z0-9_-]{43}$/, scope)
+    refute Floki.attribute(bob, "#video-player-container", "data-storage-scope") == [scope]
+    assert Floki.attribute(episode, "#video-player-container", "data-storage-scope") == [scope]
+    assert Floki.attribute(episode, "#video-player-container", "data-entity-type") == ["episode"]
+  end
+
+  test "distinguishes a missing start offset from explicit station zero" do
+    attrs = [content: %{id: 42, name: "Test"}, content_type: :movie, stream_url: "/stream/test"]
+    absent = render_component(&PlayerComponents.video_player/1, attrs) |> Floki.parse_fragment!()
+
+    zero =
+      render_component(&PlayerComponents.video_player/1, Keyword.put(attrs, :start_at, 0))
+      |> Floki.parse_fragment!()
+
+    assert Floki.attribute(absent, "#video-player-container", "data-start-at") == []
+    assert Floki.attribute(zero, "#video-player-container", "data-start-at") == ["0"]
+  end
+
   test "keeps VOD controls in the bottom bar with centered loading indicator and Netflix skips" do
     html =
       render_component(&PlayerComponents.video_player/1,

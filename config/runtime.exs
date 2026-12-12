@@ -50,6 +50,13 @@ end
 # Opt-in Xtream domain whitelist header; absent override uses Endpoint.url/0 (PHX_HOST).
 config :streamix, :iptv_x_domain, get_env.("IPTV_X_DOMAIN")
 
+# No forwarding header is trusted unless the actual socket peer is allowlisted.
+config :streamix,
+       :trusted_proxy_cidrs,
+       get_env.("TRUSTED_PROXY_CIDRS")
+       |> RuntimeConfig.csv()
+       |> Streamix.Security.ClientIp.parse_cidrs!()
+
 # Database URL. Development may read .env; test and production use process env.
 # Example: ecto://user:pass@host/database
 database_url =
@@ -676,7 +683,9 @@ config :streamix, :tag_classifier,
 # id (the old short form returns 404 "page not found").
 # 2026-08-25: the whole nv-embedqa generation reached end of life and answers
 # 410, so the default model moved to nvidia/nemotron-3-embed-1b at 2048
-# dimensions. Changing the model changes the vector size, which means the
+# dimensions. 2026-11-23: that one reached end of life as well; the default is
+# now nvidia/nemotron-3.5-embed-1b, same 2048 dimensions. Changing the model
+# usually changes the vector size, which means the
 # Qdrant collections have to be recreated and reindexed — `Streamix.AI`
 # reports `:dimension_mismatch` until they are.
 # NVIDIA_EMBEDDING_DIMENSIONS is only needed for a model the app does not

@@ -218,9 +218,14 @@ config :logger, :default_formatter,
     :native_error_message,
     :api_error_code,
     :reason_kind,
+    :billing_customers,
+    :billing_failed,
+    :delay_ms,
     :provider_id,
     :endpoint_host,
-    :host
+    :host,
+    :content_id,
+    :collection
   ]
 
 # Use Jason for JSON parsing in Phoenix

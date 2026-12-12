@@ -154,6 +154,37 @@ test("a missing or invalid start offset means the start of the title", () => {
 
   for (const startAt of [undefined, "", "abc", "-30"]) {
     const state = createInitialPlayerState(createElement({ contentType: "vod", startAt }), deps);
-    assert.equal(state.startAt, 0, String(startAt));
+    assert.equal(state.startAt, null, String(startAt));
   }
+});
+
+test("storage identity separates equal media ids by entity and account", () => {
+  const state = (scope, entityType) =>
+    createInitialPlayerState(
+      createElement({ contentId: "42", contentType: "vod", storageScope: scope, entityType }),
+      {
+        documentRef: { title: "Test" },
+        dependencies: {
+          createPlaybackMetrics: () => ({}),
+          isIosPwaMode: () => false,
+          parseNextEpisode: () => null,
+          readEngineFlag: () => false,
+          selectStreamingMode: () => "balanced",
+        },
+      },
+    );
+  const alice = "a".repeat(43);
+  const bob = "b".repeat(43);
+  assert.equal(state(alice, "movie").contentStorageKey, `v2:${alice}:movie:42`);
+  assert.equal(state(alice, "episode").contentStorageKey, `v2:${alice}:episode:42`);
+  assert.equal(state(bob, "movie").contentStorageKey, `v2:${bob}:movie:42`);
+  assert.equal(state(null, "movie").contentStorageKey, null);
+});
+
+test("an explicit station offset of zero remains present", () => {
+  const state = createInitialPlayerState(
+    { dataset: { contentType: "vod", startAt: "0" } },
+    { documentRef: {} },
+  );
+  assert.equal(state.startAt, 0);
 });
